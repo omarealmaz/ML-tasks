@@ -10,7 +10,7 @@ from tensorflow import keras
 
 import config as C
 from data import load_pairs, get_tokenizers, encode, make_ds
-from model import build_models
+from model import build_models ,build_attn_models
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--run', default='main')
@@ -21,6 +21,7 @@ ap.add_argument('--units', type=int, default=C.UNITS)
 ap.add_argument('--vocab', type=int, default=C.VOCAB_SIZE)
 ap.add_argument('--drop', type=float, default=C.DROPOUT)
 ap.add_argument('--overfit', action='store_true', help='sanity test: no dropout, no early stopping')
+ap.add_argument('--attn', action='store_true')
 args = ap.parse_args()
 
 random.seed(C.SEED)
@@ -42,7 +43,8 @@ print('train arrays', [a.shape for a in tr], 'val arrays', [a.shape for a in va]
 train_ds = make_ds(tr, args.batch)
 val_ds = make_ds(va, C.BATCH, shuffle=False)
 
-model, _, _ = build_models(en_tok.get_vocab_size(), fr_tok.get_vocab_size(),
+builder = build_attn_models if args.attn else build_models
+model, _, _ = builder(en_tok.get_vocab_size(), fr_tok.get_vocab_size(),
                            units=args.units, drop=drop)
 model.summary()
 
@@ -70,7 +72,7 @@ if not args.overfit:
 hist = model.fit(train_ds, validation_data=val_ds, epochs=args.epochs, callbacks=callbacks) #model execution
 
 with open(P['hparams'], 'w') as f:
-    json.dump({'emb': C.EMB_DIM, 'units': args.units, 'drop': drop}, f)
+    json.dump({'emb': C.EMB_DIM, 'units': args.units, 'drop': drop, 'attn' : args.attn}, f)
 
 plt.plot(hist.history['loss'], label='train loss')
 plt.plot(hist.history['val_loss'], label='validation loss')
